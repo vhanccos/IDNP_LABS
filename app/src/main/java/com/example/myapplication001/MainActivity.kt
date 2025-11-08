@@ -43,6 +43,13 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.myapplication001.data.Item
+import com.example.myapplication001.inventory.InventoryViewModel
+import com.example.myapplication001.inventory.InventoryViewModelFactory
 import com.example.myapplication001.ui.AppTheme
 import com.example.myapplication001.ui.SettingsDataStore
 import com.example.myapplication001.ui.ThemeViewModel
@@ -56,7 +63,15 @@ class MainActivity : ComponentActivity() {
             val themeState by themeViewModel.themeState.collectAsState()
 
             TourGuideTheme(themeState.theme) {
-                MainScreen(themeViewModel)
+                val navController = rememberNavController()
+                NavHost(navController = navController, startDestination = "main") {
+                    composable("main") {
+                        MainScreen(themeViewModel = themeViewModel, navController = navController)
+                    }
+                    composable("inventory") {
+                        InventoryScreen()
+                    }
+                }
             }
         }
     }
@@ -124,7 +139,7 @@ fun TourGuideTheme(theme: AppTheme, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(themeViewModel: ThemeViewModel) {
+fun MainScreen(themeViewModel: ThemeViewModel, navController: NavController) {
     val configuration = LocalConfiguration.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -205,7 +220,7 @@ fun MainScreen(themeViewModel: ThemeViewModel) {
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
-                                onClick = { /* acción futura */ },
+                                onClick = { navController.navigate("inventory") },
                                 modifier = Modifier.semantics { contentDescription = "Botón Explorar" }
                             ) {
                                 Text("Explorar")
@@ -523,13 +538,102 @@ fun MainScreen(themeViewModel: ThemeViewModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InventoryScreen(
+    viewModel: InventoryViewModel = viewModel(
+        factory = InventoryViewModelFactory(
+            (androidx.compose.ui.platform.LocalContext.current.applicationContext as InventoryApplication).repository
+        )
+    )
+) {
+    val uiState by viewModel.inventoryUiState.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Inventory App") }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
+            AddItemForm(onItemAdded = { viewModel.addItem(it) })
+            ItemList(items = uiState.itemList)
+        }
+    }
+}
+
+@Composable
+fun AddItemForm(onItemAdded: (Item) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+
+    Column(modifier = Modifier.padding(16.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Name") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Description") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = {
+                if (name.isNotBlank() && description.isNotBlank()) {
+                    onItemAdded(Item(name = name, description = description))
+                    name = ""
+                    description = ""
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Add Item")
+        }
+    }
+}
+
+@Composable
+fun ItemList(items: List<Item>) {
+    LazyColumn(modifier = Modifier.padding(16.dp)) {
+        items(items) { item ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(text = item.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(text = item.description, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true, widthDp = 360, heightDp = 800, name = "Teléfono - normal")
 @Composable
 fun PreviewPhone() {
     val context = LocalContext.current
     val settingsDataStore = SettingsDataStore(context)
     val themeViewModel: ThemeViewModel = viewModel(factory = ThemeViewModelFactory(settingsDataStore))
-    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel) }
+    val navController = rememberNavController()
+    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel, navController) }
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 800, fontScale = 1.5f, name = "Teléfono - fuente grande")
@@ -538,7 +642,8 @@ fun PreviewPhoneLargeFont() {
     val context = LocalContext.current
     val settingsDataStore = SettingsDataStore(context)
     val themeViewModel: ThemeViewModel = viewModel(factory = ThemeViewModelFactory(settingsDataStore))
-    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel) }
+    val navController = rememberNavController()
+    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel, navController) }
 }
 
 @Preview(showBackground = true, widthDp = 1280, heightDp = 800, name = "Tableta - landscape")
@@ -547,5 +652,6 @@ fun PreviewTabletLandscape() {
     val context = LocalContext.current
     val settingsDataStore = SettingsDataStore(context)
     val themeViewModel: ThemeViewModel = viewModel(factory = ThemeViewModelFactory(settingsDataStore))
-    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel) }
+    val navController = rememberNavController()
+    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel, navController) }
 }
