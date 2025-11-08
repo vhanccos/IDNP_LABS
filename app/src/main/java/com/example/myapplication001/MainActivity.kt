@@ -47,9 +47,9 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.myapplication001.data.Item
-import com.example.myapplication001.inventory.InventoryViewModel
-import com.example.myapplication001.inventory.InventoryViewModelFactory
+import com.example.myapplication001.data.FavoritePlace
+import com.example.myapplication001.inventory.FavoritesViewModel
+import com.example.myapplication001.inventory.FavoritesViewModelFactory
 import com.example.myapplication001.ui.AppTheme
 import com.example.myapplication001.ui.SettingsDataStore
 import com.example.myapplication001.ui.ThemeViewModel
@@ -68,8 +68,8 @@ class MainActivity : ComponentActivity() {
                     composable("main") {
                         MainScreen(themeViewModel = themeViewModel, navController = navController)
                     }
-                    composable("inventory") {
-                        InventoryScreen()
+                    composable("favorites") {
+                        FavoritesScreen()
                     }
                 }
             }
@@ -220,10 +220,10 @@ fun MainScreen(themeViewModel: ThemeViewModel, navController: NavController) {
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
-                                onClick = { navController.navigate("inventory") },
+                                onClick = { navController.navigate("favorites") },
                                 modifier = Modifier.semantics { contentDescription = "Botón Explorar" }
                             ) {
-                                Text("Explorar")
+                                Text("Agregar favoritos")
                             }
                         }
                     }
@@ -540,87 +540,141 @@ fun MainScreen(themeViewModel: ThemeViewModel, navController: NavController) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InventoryScreen(
-    viewModel: InventoryViewModel = viewModel(
-        factory = InventoryViewModelFactory(
-            (androidx.compose.ui.platform.LocalContext.current.applicationContext as InventoryApplication).repository
+fun FavoritesScreen(
+    viewModel: FavoritesViewModel = viewModel(
+        factory = FavoritesViewModelFactory(
+            (androidx.compose.ui.platform.LocalContext.current.applicationContext as TourGuideApplication).repository
         )
     )
 ) {
-    val uiState by viewModel.inventoryUiState.collectAsState()
+    val uiState by viewModel.favoritesUiState.collectAsState()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Inventory App") }
+                title = { Text("Lugares Favoritos") }
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            AddItemForm(onItemAdded = { viewModel.addItem(it) })
-            ItemList(items = uiState.itemList)
+            item {
+                AddFavoritePlaceForm(onFavoritePlaceAdded = { viewModel.addFavoritePlace(it) })
+            }
+            items(uiState.favoritePlaceList) { favoritePlace ->
+                FavoritePlaceItem(favoritePlace = favoritePlace)
+            }
         }
     }
 }
 
 @Composable
-fun AddItemForm(onItemAdded: (Item) -> Unit) {
+fun AddFavoritePlaceForm(onFavoritePlaceAdded: (FavoritePlace) -> Unit) {
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var imageUrl by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.padding(16.dp)) {
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Name") },
+            label = { Text("Nombre") },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = description,
             onValueChange = { description = it },
-            label = { Text("Description") },
+            label = { Text("Descripción") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = imageUrl,
+            onValueChange = { imageUrl = it },
+            label = { Text("URL de la imagen") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = location,
+            onValueChange = { location = it },
+            label = { Text("Ubicación") },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(16.dp))
         Button(
             onClick = {
                 if (name.isNotBlank() && description.isNotBlank()) {
-                    onItemAdded(Item(name = name, description = description))
+                    onFavoritePlaceAdded(FavoritePlace(name = name, description = description, imageUrl = imageUrl, location = location))
                     name = ""
                     description = ""
+                    imageUrl = ""
+                    location = ""
                 }
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Add Item")
+            Text("Agregar Lugar Favorito")
         }
     }
 }
 
 @Composable
-fun ItemList(items: List<Item>) {
-    LazyColumn(modifier = Modifier.padding(16.dp)) {
-        items(items) { item ->
-            Card(
+fun FavoritePlaceItem(favoritePlace: FavoritePlace) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        elevation = CardDefaults.cardElevation(6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = favoritePlace.imageUrl,
+                contentDescription = "Imagen del lugar favorito",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    .size(100.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.Center
             ) {
-                Row(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = item.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(text = item.description, style = MaterialTheme.typography.bodySmall)
-                }
+                Text(
+                    text = favoritePlace.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = favoritePlace.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = favoritePlace.location,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
             }
         }
     }

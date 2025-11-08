@@ -2,13 +2,13 @@ package com.example.myapplication001.inventory
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.example.myapplication001.data.ItemRepository
+import com.example.myapplication001.data.FavoritePlaceRepository
 
-class InventoryViewModelFactory(private val repository: ItemRepository) : ViewModelProvider.Factory {
+class FavoritesViewModelFactory(private val repository: FavoritePlaceRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(InventoryViewModel::class.java)) {
+        if (modelClass.isAssignableFrom(FavoritesViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return InventoryViewModel(repository) as T
+            return FavoritesViewModel(repository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

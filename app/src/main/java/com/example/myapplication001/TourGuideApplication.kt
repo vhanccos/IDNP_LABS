@@ -2,9 +2,9 @@ package com.example.myapplication001
 
 import android.app.Application
 import com.example.myapplication001.data.AppDatabase
-import com.example.myapplication001.data.ItemRepository
+import com.example.myapplication001.data.FavoritePlaceRepository
 
-class InventoryApplication : Application() {
+class TourGuideApplication : Application() {
     val database: AppDatabase by lazy { AppDatabase.getDatabase(this) }
-    val repository by lazy { ItemRepository(database.itemDao()) }
+    val repository by lazy { FavoritePlaceRepository(database.favoritePlaceDao()) }
 }
