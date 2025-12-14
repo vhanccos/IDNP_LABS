@@ -41,8 +41,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.work.WorkInfo
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -53,6 +55,8 @@ import com.example.myapplication001.inventory.FavoritesViewModelFactory
 import com.example.myapplication001.ui.AppTheme
 import com.example.myapplication001.ui.SettingsDataStore
 import com.example.myapplication001.ui.ThemeViewModel
+import com.example.myapplication001.ui.TravelWorkViewModel
+import com.example.myapplication001.ui.TravelWorkViewModelFactory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,12 +65,22 @@ class MainActivity : ComponentActivity() {
             val settingsDataStore = SettingsDataStore(LocalContext.current)
             val themeViewModel: ThemeViewModel = viewModel(factory = ThemeViewModelFactory(settingsDataStore))
             val themeState by themeViewModel.themeState.collectAsState()
+            
+            val travelWorkViewModel: TravelWorkViewModel = viewModel(
+                factory = TravelWorkViewModelFactory(
+                    (LocalContext.current.applicationContext as TourGuideApplication).workRepository
+                )
+            )
 
             TourGuideTheme(themeState.theme) {
                 val navController = rememberNavController()
                 NavHost(navController = navController, startDestination = "main") {
                     composable("main") {
-                        MainScreen(themeViewModel = themeViewModel, navController = navController)
+                        MainScreen(
+                            themeViewModel = themeViewModel, 
+                            travelWorkViewModel = travelWorkViewModel,
+                            navController = navController
+                        )
                     }
                     composable("favorites") {
                         FavoritesScreen()
@@ -139,7 +153,11 @@ fun TourGuideTheme(theme: AppTheme, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(themeViewModel: ThemeViewModel, navController: NavController) {
+fun MainScreen(
+    themeViewModel: ThemeViewModel,
+    travelWorkViewModel: TravelWorkViewModel?, // Made nullable
+    navController: NavController
+) {
     val configuration = LocalConfiguration.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -283,6 +301,13 @@ fun MainScreen(themeViewModel: ThemeViewModel, navController: NavController) {
                             )
                         }
                     }
+                }
+            }
+
+            // --- Control de Notificaciones (Worker) ---
+            item {
+                travelWorkViewModel?.let {
+                    TravelTipsControl(viewModel = it)
                 }
             }
 
@@ -538,6 +563,55 @@ fun MainScreen(themeViewModel: ThemeViewModel, navController: NavController) {
     }
 }
 
+@Composable
+fun TravelTipsControl(viewModel: TravelWorkViewModel) {
+    val workInfo by viewModel.workInfo.collectAsState()
+    val isWorkActive = workInfo?.state == WorkInfo.State.ENQUEUED || workInfo?.state == WorkInfo.State.RUNNING
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        elevation = CardDefaults.cardElevation(4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Consejos Diarios",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (isWorkActive) "Estado: Activo (Recibirás consejos periódicamente)" else "Estado: Inactivo",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { viewModel.scheduleWork() },
+                    enabled = !isWorkActive
+                ) {
+                    Text("Activar")
+                }
+                OutlinedButton(
+                    onClick = { viewModel.cancelWork() },
+                    enabled = isWorkActive
+                ) {
+                    Text("Desactivar")
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(
@@ -687,7 +761,10 @@ fun PreviewPhone() {
     val settingsDataStore = SettingsDataStore(context)
     val themeViewModel: ThemeViewModel = viewModel(factory = ThemeViewModelFactory(settingsDataStore))
     val navController = rememberNavController()
-    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel, navController) }
+    TourGuideTheme(AppTheme.LIGHT) {
+        // For preview, we pass null as TravelWorkViewModel is not fully supported in preview without mocking.
+        MainScreen(themeViewModel, null, navController)
+    }
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 800, fontScale = 1.5f, name = "Teléfono - fuente grande")
@@ -697,7 +774,9 @@ fun PreviewPhoneLargeFont() {
     val settingsDataStore = SettingsDataStore(context)
     val themeViewModel: ThemeViewModel = viewModel(factory = ThemeViewModelFactory(settingsDataStore))
     val navController = rememberNavController()
-    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel, navController) }
+    TourGuideTheme(AppTheme.LIGHT) {
+        MainScreen(themeViewModel, null, navController)
+    }
 }
 
 @Preview(showBackground = true, widthDp = 1280, heightDp = 800, name = "Tableta - landscape")
@@ -707,5 +786,7 @@ fun PreviewTabletLandscape() {
     val settingsDataStore = SettingsDataStore(context)
     val themeViewModel: ThemeViewModel = viewModel(factory = ThemeViewModelFactory(settingsDataStore))
     val navController = rememberNavController()
-    TourGuideTheme(AppTheme.LIGHT) { MainScreen(themeViewModel, navController) }
+    TourGuideTheme(AppTheme.LIGHT) {
+        MainScreen(themeViewModel, null, navController)
+    }
 }

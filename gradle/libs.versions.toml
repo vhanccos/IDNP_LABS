@@ -11,8 +11,10 @@ composeBom = "2024.09.00"
 foundation = "1.9.2"
 datastorePreferences = "1.1.1"
 lifecycleViewmodelCompose = "2.8.0"
+workRuntimeKtx = "2.9.0"
 
 [libraries]
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntimeKtx" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
